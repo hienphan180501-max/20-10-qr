@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Chúc mừng 20/10 — Flower + Bubbles + Heart-Fireworks</title>
+<style>
+  :root{
+    --bg1:#f3eef8;
+    --bg2:#efe7fb;
+    --accent:#8b5cf6; /* purple pastel */
+    --muted:#6b607a;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial;background:linear-gradient(180deg,var(--bg1),var(--bg2));color:#241b2a}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:28px;box-sizing:border-box}
+  .card{width:1000px;max-width:98%;border-radius:16px;background:rgba(255,255,255,0.9);box-shadow:0 10px 40px rgba(30,20,50,0.07);padding:20px;position:relative;overflow:hidden}
+  h1{margin:0 0 8px;font-size:20px;color:var(--muted)}
+  p.lead{margin:0 0 16px;color:#504a5a}
+  .row{display:flex;gap:12px;align-items:center}
+  label{min-width:90px;font-size:14px;color:#5a5261}
+  input[type=text], textarea, select{
+    flex:1;padding:10px 12px;border-radius:10px;border:1px solid #eee;background:#fff;font-size:15px;box-sizing:border-box
+  }
+  textarea{min-height:120px;resize:vertical}
+  button{background:var(--accent);color:#fff;padding:10px 14px;border:none;border-radius:10px;font-weight:600;cursor:pointer}
+  .controls{display:flex;gap:10px;margin-top:12px;align-items:center}
+  .small{background:#fff;border:1px solid #eee;padding:9px 10px;border-radius:10px;cursor:pointer}
+  .note{font-size:13px;color:#6b607a;margin-top:10px}
+  .viewer{position:relative;min-height:520px;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,rgba(139,92,246,0.06),rgba(139,92,246,0.02));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+  .message-box{z-index:40;backdrop-filter:blur(4px);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.5);max-width:820px;text-align:center}
+  .to{font-weight:700;font-size:26px;color:#311b4a;margin-bottom:8px}
+  .msg{font-size:18px;color:#2b2033;white-space:pre-line}
+  .from{margin-top:12px;color:#61536a;font-style:italic}
+  /* Effects containers */
+  .effects{position:absolute;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+  .bubbles, .flowers, .fireworks{position:absolute;inset:0;pointer-events:none}
+  /* QR small preview when in editor */
+  .qr-preview{display:flex;gap:12px;align-items:center;margin-top:14px}
+  img.qr{width:160px;height:160px;border-radius:8px;border:6px solid rgba(255,255,255,0.85);box-shadow:0 6px 20px rgba(25,20,50,0.08)}
+  footer{font-size:13px;color:#6b607a;margin-top:12px}
+  /* Responsive */
+  @media(max-width:880px){
+    .row{flex-direction:column;align-items:stretch}
+    label{min-width:auto}
+    .qr-preview{flex-direction:column}
+  }
+  /* Simple heart particle style for canvas rendering fallback */
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="app">
+      <!-- Editor or viewer shown depending on URL params -->
+      <div id="editor" style="display:none">
+        <h1>Trình soạn & tạo QR — Chúc mừng 20/10</h1>
+        <p class="lead">Chọn tên & lời chúc, sau đó bấm <strong>Tạo QR</strong>. Người nhận quét sẽ mở trang có hiệu ứng hoa, bong bóng và pháo hoa tim kèm nhạc nền.</p>
+
+        <div style="margin-top:12px">
+          <div class="row">
+            <label for="toInput">Tên người nhận</label>
+            <input id="toInput" type="text" placeholder="Nhập tên người nhận (ví dụ: Hương)">
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="row">
+            <label for="msgInput">Lời chúc</label>
+            <textarea id="msgInput" placeholder="Viết lời chúc của bạn... (bạn có thể dùng emoji)"></textarea>
+          </div>
+
+          <div class="controls">
+            <button id="makeQR">Tạo QR & Xem trước</button>
+            <button class="small" id="copyLinkBtn">Sao chép link</button>
+            <a id="downloadQR" class="small" href="#" download="chucmung-20-10.png">Tải QR (PNG)</a>
+            <button class="small" id="openViewer" title="Mở trang xem trong tab mới">Mở trang xem</button>
+          </div>
+
+          <div class="qr-preview" id="qrPreviewArea" style="display:none">
+            <img id="qrImg" class="qr" alt="QR code">
+            <div>
+              <div style="font-weight:700">Link xem</div>
+              <div id="linkText" style="word-break:break-all;color:#4a3d5c"></div>
+              <div class="note">Gửi QR hoặc link cho người nhận. Khi họ mở, nhạc nền sẽ tự play nếu trình duyệt cho phép.</div>
+            </div>
+          </div>
+
+          <footer>File này là bản tĩnh — bạn có thể upload nó lên GitHub Pages. QR use Google Chart API.</footer>
+        </div>
+      </div>
+
+      <div id="viewer" class="viewer" style="display:none">
+        <div class="effects">
+          <div class="flowers" id="flowers"></div>
+          <div class="bubbles" id="bubbles"></div>
+          <canvas id="fireworksCanvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:30;pointer-events:none"></canvas>
+        </div>
+
+        <div class="message-box" id="messageBox" role="region" aria-live="polite">
+          <div class="to" id="toText"></div>
+          <div class="msg" id="msgText"></div>
+          <div class="from" id="fromText"></div>
+        </div>
+
+        <!-- Small controls -->
+        <div style="position:absolute;right:16px;bottom:16px;z-index:60;display:flex;gap:8px;align-items:center">
+          <button class="small" id="toggleMusic">Tắt nhạc</button>
+          <button class="small" id="backBtn">Trở về soạn</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+/* Utility: parse query params */
+function params(){
+  const p = {};
+  location.search.substring(1).split('&').forEach(kv=>{
+    if(!kv) return;
+    const [k,v] = kv.split('=');
+    p[decodeURIComponent(k)] = v ? decodeURIComponent(v.replace(/\+/g,' ')) : '';
+  });
+  return p;
+}
+
+/* Show editor or viewer depending on presence of params 'to' or 'msg' */
+const p = params();
+const editor = document.getElementById('editor');
+const viewer = document.getElementById('viewer');
+const toInput = document.getElementById('toInput');
+const msgInput = document.getElementById('msgInput');
+const makeQR = document.getElementById('makeQR');
+const qrImg = document.getElementById('qrImg');
+const qrPreviewArea = document.getElementById('qrPreviewArea');
+const linkText = document.getElementById('linkText');
+const downloadQR = document.getElementById('downloadQR');
+const copyLinkBtn = document.getElementById('copyLinkBtn');
+const openViewer = document.getElementById('openViewer');
+const backBtn = document.getElementById('backBtn');
+const toggleMusicBtn = document.getElementById('toggleMusic');
+
+function showEditor(){
+  viewer.style.display='none';
+  editor.style.display='block';
+}
+function showViewer(){
+  editor.style.display='none';
+  viewer.style.display='flex';
+}
+
+/* If parameters present -> viewer; else editor */
+if(p.to || p.msg){
+  // Use viewer mode
+  showViewer();
+  const toText = document.getElementById('toText');
+  const msgText = document.getElementById('msgText');
+  const fromText = document.getElementById('fromText');
+
+  toText.textContent = p.to ? `Gửi: ${p.to}` : '';
+  msgText.textContent = p.msg ? p.msg : 'Chúc mừng ngày Phụ nữ Việt Nam 20/10! Chúc bạn thật nhiều niềm vui 💖';
+  fromText.textContent = p.from ? `- ${p.from}` : '';
+
+  // start effects
+  startFlowers();
+  startBubbles();
+  startFireworks();
+  startMusic();
+} else {
+  showEditor();
+}
+
+/* QR generation: current page URL with params */
+function buildViewURL(to, msg, from){
+  const base = location.origin + location.pathname;
+  const q = new URLSearchParams();
+  if(to) q.set('to', to);
+  if(msg) q.set('msg', msg);
+  if(from) q.set('from', from);
+  return base + '?' + q.toString();
+}
+
+function qrImageURL(text, size=300){
+  return `https://chart.googleapis.com/chart?chs=${size}x${size}&cht=qr&chl=${encodeURIComponent(text)}&choe=UTF-8`;
+}
+
+/* Editor actions */
+makeQR.addEventListener('click', ()=>{
+  const to = toInput.value.trim();
+  const msg = msgInput.value.trim();
+  const url = buildViewURL(to, msg);
+  linkText.textContent = url;
+  const qrUrl = qrImageURL(url,300);
+  qrImg.src = qrUrl;
+  qrPreviewArea.style.display='flex';
+  downloadQR.href = qrUrl;
+  openViewer.onclick = ()=> window.open(url,'_blank');
+});
+
+copyLinkBtn.addEventListener('click', async ()=>{
+  const url = linkText.textContent || '';
+  if(!url) return alert('Chưa có link để sao chép — vui lòng tạo QR trước.');
+  try{
+    await navigator.clipboard.writeText(url);
+    copyLinkBtn.textContent='Đã sao chép!';
+    setTimeout(()=>copyLinkBtn.textContent='Sao chép link',1200);
+  }catch(e){
+    alert('Không thể sao chép tự động — vui lòng copy thủ công.');
+  }
+});
+
+/* Back button from viewer -> open editor with same file (no params) */
+backBtn.addEventListener('click', ()=>{
+  location.href = location.pathname; // remove query
+});
+
+/* -----------------------
+   FLOWERS: create SVG petals and animate falling
+   ----------------------- */
+function startFlowers(){
+  const container = document.getElementById('flowers');
+  container.innerHTML = '';
+  const colors = ['#f7c6ff','#ffebff','#ffd3f0','#ead8ff'];
+  const vw = container.clientWidth || window.innerWidth;
+  const count = Math.max(12, Math.floor(vw/80));
+  for(let i=0;i<count;i++){
+    const el = document.createElement('div');
+    el.style.position='absolute';
+    el.style.left = Math.random()*100 + '%';
+    el.style.top = (-20 - Math.random()*40) + '%';
+    const size = 18 + Math.random()*38;
+    el.style.width = size+'px';
+    el.style.height = size+'px';
+    el.style.zIndex = 10;
+    el.style.opacity = 0.8 - Math.random()*0.5;
+    // create small flower via inline SVG
+    const svg = `
+      <svg viewBox="0 0 64 64" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+        <g transform="translate(32,32)">
+          <g>
+            <path d="M0 -12 C6 -20 14 -20 18 -12 22 -4 18 6 12 12 6 18 -6 18 -12 12 -18 6 -22 -4 -18 -12 -14 -20 -6 -20 0 -12" fill="${colors[Math.floor(Math.random()*colors.length)]}" />
+            <circle r="4" fill="#fff8" />
+            <circle r="2" fill="#fff" />
+          </g>
+        </g>
+      </svg>`;
+    el.innerHTML = svg;
+    container.appendChild(el);
+    // animate falling with css transitions via JS
+    const delay = Math.random()*2;
+    const duration = 8 + Math.random()*10;
+    el.animate([
+      { transform: `translateY(0px) rotate(0deg)`, opacity: el.style.opacity },
+      { transform: `translateY(${window.innerHeight + 200}px) rotate(${Math.random()*720 - 360}deg)`, opacity: 0.2 }
+    ],{ duration: duration*1000, delay: delay*1000, iterations: Infinity });
+  }
+}
+
+/* -----------------------
+   BUBBLES: floating circles with gentle shimmer
+   ----------------------- */
+function startBubbles(){
+  const container = document.getElementById('bubbles');
+  container.innerHTML = '';
+  const vw = container.clientWidth || window.innerWidth;
+  const count = Math.max(10, Math.floor(vw/120));
+  for(let i=0;i<count;i++){
+    const b = document.createElement('div');
+    const size = 18 + Math.random()*70;
+    b.style.width = size+'px';
+    b.style.height = size+'px';
+    b.style.borderRadius = '50%';
+    b.style.position = 'absolute';
+    b.style.left = (Math.random()*90) + '%';
+    b.style.bottom = (-50 - Math.random()*200) + 'px';
+    b.style.zIndex = 15;
+    b.style.boxShadow = `0 6px 18px rgba(139,92,246,0.08), inset -4px -6px 10px rgba(255,255,255,0.6)`;
+    b.style.background = `linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.2))`;
+    b.style.opacity = 0.6 + Math.random()*0.4;
+    container.appendChild(b);
+    const duration = 8 + Math.random()*12;
+    const drift = (Math.random()*40 - 20);
+    b.animate([
+      { transform: `translateY(0px) translateX(0px)`, opacity: b.style.opacity },
+      { transform: `translateY(${window.innerHeight + 300}px) translateX(${drift}px)`, opacity: 0.05 }
+    ], { duration: duration*1000, iterations: Infinity, easing: 'ease-in' });
+  }
+}
+
+/* -----------------------
+   FIREWORKS: heart-shaped small bursts implemented with Canvas particles
+   ----------------------- */
+function startFireworks(){
+  const canvas = document.getElementById('fireworksCanvas');
+  const ctx = canvas.getContext('2d');
+  function resize(){
+    canvas.width = canvas.clientWidth * devicePixelRatio;
+    canvas.height = canvas.clientHeight * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  let particles = [];
+
+  // create a little heart shape function (parametric)
+  function heartPoints(scale=1){
+    // returns array of points normalized
+    const pts = [];
+    for(let t = 0; t < Math.PI*2; t += 0.35){
+      const x = 16*Math.pow(Math.sin(t),3);
+      const y = -(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t));
+      pts.push({x: x*scale/20, y: y*scale/20});
+    }
+    return pts;
+  }
+
+  function spawnHeart(x,y,color){
+    const pts = heartPoints(10 + Math.random()*8);
+    for(let i=0;i<pts.length;i++){
+      particles.push({
+        x: x,
+        y: y,
+        vx: pts[i].x * (1 + Math.random()*0.8) * (Math.random()>0.5?1:-1),
+        vy: pts[i].y * (1 + Math.random()*0.8),
+        life: 0,
+        ttl: 120 + Math.random()*40,
+        color: color,
+        size: 2 + Math.random()*3
+      });
+    }
+  }
+
+  function tick(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    // occasionally spawn hearts at random positions near top/mid
+    if(Math.random() < 0.02){
+      const x = 80 + Math.random()*(w-160);
+      const y = 80 + Math.random()* (h/2);
+      const colors = ['#ffb6d5','#ff9fc7','#ffd1f2','#ffdce6'];
+      spawnHeart(x,y, colors[Math.floor(Math.random()*colors.length)]);
+    }
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08; // gravity
+      p.life++;
+      const alpha = Math.max(0, 1 - p.life / p.ttl);
+      ctx.beginPath();
+      ctx.fillStyle = hexToRgba(p.color, alpha);
+      ctx.arc(p.x, p.y, p.size * (0.7 + alpha), 0, Math.PI*2);
+      ctx.fill();
+      // tiny sparkle
+      if(Math.random() < 0.04){
+        ctx.fillRect(p.x + (Math.random()-0.5)*6, p.y + (Math.random()-0.5)*6, 1, 1);
+      }
+      if(p.life > p.ttl) particles.splice(i,1);
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+/* Helper: convert hex to rgba */
+function hexToRgba(hex, a=1){
+  const c = hex.replace('#','');
+  const bigint = parseInt(c,16);
+  const r = (bigint >> 16) & 255;
+  const g = (bigint >> 8) & 255;
+  const b = bigint & 255;
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+/* -----------------------
+   Music: simple ambient piano-like synth using WebAudio API
+   We'll synthesize gentle chords with detuned oscillators and a bell-like envelope.
+   ----------------------- */
+let audioCtx, masterGain, running=false, musicNodes=[];
+function startMusic(){
+  try{
+    if(running) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.12; // low volume
+    masterGain.connect(audioCtx.destination);
+    // simple chord progression
+    const chords = [
+      [60,64,67], // C major
+      [57,60,64], // A minor
+      [62,65,69], // D minor-ish
+      [59,62,66]  // B dim-ish (soft)
+    ];
+    let idx = 0;
+    function playChord(chord){
+      const now = audioCtx.currentTime;
+      chord.forEach((midi, i) => {
+        const freq = 440 * Math.pow(2, (midi - 69)/12);
+        const osc = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        g.gain.value = 0;
+        osc.type = 'sine';
+        osc2.type = 'sine';
+        osc.frequency.value = freq;
+        osc2.frequency.value = freq * 1.005; // slight detune
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 2400;
+        osc.connect(g);
+        osc2.connect(g);
+        g.connect(filter);
+        filter.connect(masterGain);
+        const dur = 3.8 + (i*0.2);
+        // envelope
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(0.18/(i+1), now + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.start(now);
+        osc.stop(now + dur + 0.05);
+        musicNodes.push(osc, osc2, g, filter);
+      });
+    }
+    // loop
+    playChord(chords[idx]);
+    const interval = setInterval(()=>{
+      idx = (idx + 1) % chords.length;
+      playChord(chords[idx]);
+    }, 3900);
+    running = true;
+    // store interval id to stop later
+    musicNodes.interval = interval;
+
+    // auto-resume on user gesture requirement:
+    if(audioCtx.state === 'suspended'){
+      const resume = ()=>{ audioCtx.resume(); document.removeEventListener('click', resume); };
+      document.addEventListener('click', resume, {once:true});
+    }
+    toggleMusicBtn.textContent = 'Tắt nhạc';
+    toggleMusicBtn.onclick = toggleMusic;
+  }catch(e){
+    console.warn('Audio not supported:', e);
+  }
+}
+function stopMusic(){
+  if(!running) return;
+  if(musicNodes.interval) clearInterval(musicNodes.interval);
+  try{ musicNodes.forEach(n=>{ if(n && n.stop) try{ n.stop(0); }catch(e){} }); }catch(e){}
+  if(masterGain) masterGain.disconnect();
+  if(audioCtx) try{ audioCtx.close(); }catch(e){}
+  musicNodes = [];
+  running = false;
+  toggleMusicBtn.textContent = 'Bật nhạc';
+  toggleMusicBtn.onclick = startMusic;
+}
+function toggleMusic(){
+  if(running) stopMusic(); else startMusic();
+}
+
+/* If viewer, allow toggle */
+if(p.to || p.msg){
+  toggleMusicBtn.onclick = toggleMusic;
+}
+
+/* Initialize some pieces for editor defaults */
+toInput.value = '';
+msgInput.value = '';
+qrPreviewArea.style.display='none';
+
+</script>
+</body>
+</html>
